@@ -13,6 +13,7 @@ import {
 } from 'firebase/auth'
 import { app } from '../firebase/firebase.config'
 import axios from 'axios'
+import toast from 'react-hot-toast'
 export const AuthContext = createContext(null)
 const auth = getAuth(app)
 const googleProvider = new GoogleAuthProvider()
@@ -27,7 +28,7 @@ const AuthProvider = ({ children }) => {
   }
 
   const signIn = (email, password) => {
-    setLoading(true)
+    setLoading(true);
     return signInWithEmailAndPassword(auth, email, password)
   }
 
@@ -57,12 +58,32 @@ const AuthProvider = ({ children }) => {
   }
   // Get token from server
   const getToken = async email => {
-    const { data } = await axios.post(
+    try{
+      const { data } = await axios.post(
       `${import.meta.env.VITE_API_URL}/jwt`,
       { email },
       { withCredentials: true }
     )
+    console.log(data);
     return data
+    }catch(err){
+      toast.error(err.message)
+    }
+  }
+
+  const saveUser=async user=>{
+    const newUser={
+      name:user?.displayName,
+      email:user?.email,
+      status:'Verified',
+      role:'guest'
+    };
+
+    try{
+      await axios.put(`${import.meta.env.VITE_API_URL}/users`,newUser);
+    }catch(err){
+      toast.error('Something went wrong while saving the user information.')
+    }
   }
 
   // onAuthStateChange
@@ -70,7 +91,8 @@ const AuthProvider = ({ children }) => {
     const unsubscribe = onAuthStateChanged(auth, currentUser => {
       setUser(currentUser)
       if (currentUser) {
-        getToken(currentUser.email)
+        getToken(currentUser.email);
+        saveUser(currentUser);
       }
       setLoading(false)
     })
